@@ -214,7 +214,7 @@ html.js .opening:not(.is-rest) .opening__claim { color: var(--field-1-ink); opac
 @keyframes load-line { to { transform: none; } }
 @keyframes load-rise { to { opacity: 1; transform: none; } }
 
-/* Why: one everyday problem at a time. The thread curls up with the problem, and the scroll pulls it straight into the way it gets solved. */
+/* Why: one everyday problem at a time, each with its own picture on the thread, which the scroll turns into the way it gets solved. */
 .why { background: var(--field-1); color: var(--field-1-ink); }
 .why .scene-stage { padding: clamp(64px, 8vw, 120px) var(--margin) var(--gap); }
 .why__thread { display: none; }
@@ -228,6 +228,8 @@ html.js .opening:not(.is-rest) .opening__claim { color: var(--field-1-ink); opac
 .why__line { position: relative; height: 40px; margin-top: calc(var(--step-lead) * 0.65 - 20px); color: var(--signal); }
 .why__line svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .why__line path { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.why__line .why__dots { stroke-width: 4; stroke-linecap: round; }
+.why__line .why__gap { stroke-dasharray: 4 4; }
 .why__line::after { content: ""; position: absolute; top: 50%; right: -5px; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: currentColor; }
 .why.is-live .scene-stage { padding: 0; }
 .why.is-live { --clear: clamp(56px, 11svh, 120px); }
@@ -334,18 +336,28 @@ html.js .build.is-live .build__view { position: absolute; inset: 0; height: 100%
   .pushed__line { color: var(--bg); -webkit-text-stroke: 3px #c4c4c4; paint-order: stroke fill; }
 }
 
-/* Tool: one quiet field. A single thread runs under three short statements. */
+/* Tool: three instruments read in order. Each card plays its example once, its meter counting with the picture;
+   on a phone the cards stack up as the page scrolls. */
 .tool { padding-block: var(--gap); }
 .tool__top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px var(--gutter); padding-inline: var(--margin); }
 .tool__note { color: #4c5566; }
-.tool__strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: clamp(32px, 4.4vw, 64px); }
-.tool__verb { margin: 0; padding-inline: var(--margin); font-size: var(--step-name); font-weight: 600; line-height: 1.1; letter-spacing: -0.035em; }
+.tool__strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); margin-top: clamp(32px, 4.4vw, 64px); padding-inline: var(--margin); }
+.tool__step { position: relative; display: flex; flex-direction: column; padding: clamp(20px, 2.2vw, 32px); border-radius: var(--radius); background: var(--bg); }
+/* The veil is how a card that the next one covers steps back; it stays clear everywhere else. */
+.tool__step::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--tint); opacity: var(--veil, 0); pointer-events: none; }
+.tool__head { display: flex; align-items: baseline; gap: 12px; }
+.tool__no { font-size: var(--step-small); font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.tool__verb { margin: 0; font-size: var(--step-name); font-weight: 600; line-height: 1.1; letter-spacing: -0.035em; }
 .tool__plot { display: none; }
 /* Absolute, so a canvas resized to its box can never push that box taller. */
-html.js .tool__plot { display: block; position: relative; height: clamp(180px, 30svh, 300px); margin-block: clamp(16px, 2vw, 28px); }
+html.js .tool__plot { display: block; position: relative; height: clamp(200px, 26svh, 270px); margin-block: clamp(16px, 2vw, 24px); }
 .tool__plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tool__say { display: grid; align-content: start; gap: 8px; padding-inline: var(--margin); }
-.tool__read { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tool__meter { position: absolute; top: 0; left: 0; display: grid; gap: 4px; }
+.tool__meter span { font-size: var(--step-small); font-weight: 500; color: var(--muted); }
+.tool__meter b { font-size: clamp(1.75rem, 1.25rem + 1.3vw, 2.5rem); font-weight: 600; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.tool__say { display: grid; align-content: start; gap: 8px; margin-top: auto; }
+.tool__say .lead { font-size: clamp(1.0625rem, 0.95rem + 0.4vw, 1.3125rem); line-height: 1.5; }
+.tool__read { font-size: 0.9375rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Segmented control */
 [data-ui].segment {
@@ -540,16 +552,18 @@ html.js .record.is-fold .rec__panel .head { position: static; }
   html.js .rec__desc a { scroll-margin-top: 0; }
 }
 
-/* Contact: two sets of lines meet and interlock above the ways to reach the company. */
+/* Contact: two sets of lines meet and interlock above two ways in — draft a mail on the left, or reach a person
+   directly on the right. */
 .contact { padding-block: clamp(72px, 9vw, 136px); }
 .contact__weave { display: none; }
-html.js .contact__weave { display: block; width: 100%; height: clamp(180px, 36svh, 380px); touch-action: pan-y; }
-.contact__body { margin-top: clamp(40px, 5vw, 72px); padding-inline: var(--margin); }
-.contact__lead { max-width: 34em; margin-top: clamp(12px, 1.6vw, 24px); }
-.contact__act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: clamp(20px, 2.4vw, 32px); }
+html.js .contact__weave { display: block; width: 100%; height: clamp(150px, 28svh, 300px); touch-action: pan-y; }
+.contact__body { margin-top: clamp(32px, 4vw, 64px); padding-inline: var(--margin); }
+.contact__lead { max-width: 34em; margin-top: clamp(12px, 1.6vw, 20px); }
+.contact__grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(40px, 6vw, 112px); align-items: start; margin-top: clamp(40px, 5vw, 72px); }
+.contact__act { display: flex; flex-wrap: wrap; gap: 8px; }
 .contact__act[hidden] { display: none; }
-/* Compose: pick what to make together and a cursor drafts the mail; the button opens it in the visitor's own mail app. */
-.compose { position: relative; display: grid; justify-items: start; gap: 14px; max-width: 40rem; margin-top: clamp(24px, 3vw, 40px); }
+/* Compose: pick what to make together and the draft fills in; the button opens it in the visitor's own mail app. */
+.compose { display: grid; gap: 16px; }
 .compose[hidden] { display: none; }
 .compose__ask { font-weight: 600; }
 .compose__topics { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -565,36 +579,42 @@ html.js .contact__weave { display: block; width: 100%; height: clamp(180px, 36sv
   cursor: pointer;
   transition: background-color var(--t-hover) ease, border-color var(--t-hover) ease, color var(--t-hover) ease, transform var(--t-press) var(--ease-out);
 }
-.compose__topics button:active, .compose__topics button.is-press { transform: scale(0.95); }
+.compose__topics button:active { transform: scale(0.95); }
 .compose__topics button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
 @media (hover: hover) and (pointer: fine) {
   .compose__topics button:hover { border-color: var(--ink); }
 }
-.compose__mail { width: 100%; overflow: clip; border-radius: 20px; background: var(--surface); padding-bottom: 18px; }
-[data-ui] .compose__bar { display: flex; align-items: center; gap: 6px; padding: 12px 16px; border-bottom: 1px solid #e4e4e4; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
-.compose__bar i { width: 10px; height: 10px; border-radius: 50%; background: #d4d4d4; }
-.compose__bar span { margin-left: 8px; }
-[data-ui] .compose__row { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #e6e6e6; }
+.compose__mail { overflow: clip; border: 1px solid #e3e3e3; border-radius: 20px; background: var(--bg); }
+[data-ui] .compose__row { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 14px 20px; border-bottom: 1px solid #ececec; }
 .compose__row > span { font-size: 0.875rem; font-weight: 500; color: var(--muted); }
 .compose__row b { min-height: 1.6em; font-weight: 600; overflow-wrap: anywhere; }
 .compose__subject::after { content: ""; display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.15em; background: var(--accent); }
-.compose__body { display: grid; gap: 6px; padding: 14px 16px 0; font-size: 0.9375rem; color: var(--muted); }
-.compose__cursor { position: absolute; top: 0; left: 0; z-index: 2; width: 17px; height: 24px; overflow: visible; pointer-events: none; fill: var(--accent); stroke: #ffffff; stroke-width: 1.4; stroke-linejoin: round; opacity: 0; }
+.compose__body { display: grid; gap: 8px; padding: 16px 20px 20px; font-size: 0.9375rem; color: var(--muted); }
+.compose__send { justify-self: start; }
 @media (prefers-reduced-motion: no-preference) {
   .compose__subject::after { animation: caret 1s steps(1) infinite; }
-  .compose__body p { opacity: 0; transform: translateY(4px); transition: opacity 260ms ease, transform 360ms var(--ease-out); }
+  .compose__body p { opacity: 0; transform: translateY(4px); transition: opacity 200ms ease, transform 240ms var(--ease-out); }
   .compose__body p.is-in { opacity: 1; transform: none; }
-  .compose__cursor { transition: transform 520ms var(--ease-out), opacity 200ms ease; }
 }
 @keyframes caret { 50% { opacity: 0; } }
-.reach { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); gap: clamp(14px, 1.6vw, 22px) var(--gutter); margin-top: clamp(32px, 4vw, 56px); }
-.reach a { display: grid; grid-template-columns: 6em minmax(0, 1fr); column-gap: 12px; align-items: baseline; text-decoration: none; transition: transform var(--t-press) var(--ease-out); transform-origin: left center; }
-.reach small { grid-column: 2; font-size: 0.9375rem; font-weight: 500; }
+/* Reach: one person or line a row, the address itself the link, a copy button beside it. */
+.reach { display: grid; border-top: 1px solid #e3e3e3; }
+.reach li { display: flex; align-items: center; gap: 12px; padding-block: 16px; border-bottom: 1px solid #e3e3e3; }
+.reach a { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 6.5em minmax(0, 1fr); column-gap: 12px; align-items: baseline; text-decoration: none; transition: transform var(--t-press) var(--ease-out); transform-origin: left center; }
 .reach a:active { transform: scale(0.98); }
-.reach span { font-size: 0.9375rem; font-weight: 500; }
-.reach b { font-size: min(var(--step-lead), 5.1vw); font-weight: 650; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; transition: color var(--t-hover) ease; }
+.reach span { font-size: 0.9375rem; font-weight: 500; color: var(--muted); }
+.reach b { font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.375rem); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; transition: color var(--t-hover) ease; }
+.reach small { grid-column: 2; margin-top: 4px; font-size: 0.875rem; font-weight: 500; color: var(--muted); }
+.reach__said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.reach__copy { flex: none; min-width: 4.75em; min-height: 36px; padding: 0 14px; border: 1px solid #dcdcdc; border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: border-color var(--t-hover) ease, color var(--t-hover) ease, opacity var(--t-hover) ease, transform var(--t-press) var(--ease-out); }
+.reach__copy[hidden] { display: none; }
+.reach__copy:active { transform: scale(0.95); }
+.reach__copy.is-done { border-color: var(--accent); color: var(--accent); }
 @media (hover: hover) and (pointer: fine) {
   .reach a:hover b { color: var(--accent); }
+  .reach__copy { opacity: 0; }
+  .reach li:hover .reach__copy, .reach__copy:focus-visible, .reach__copy.is-done { opacity: 1; }
+  .reach__copy:hover { border-color: var(--ink); }
 }
 
 /* Company details: the page closes on the logo and the registered facts. */
@@ -652,8 +672,37 @@ html.js .foot__swarm { display: block; grid-column: 1 / -1; width: 100%; height:
   .why.is-live .why__to { left: var(--margin); }
   .sheet__body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(180px, 1fr); }
   .what__more { margin-top: 0; }
-  .tool__strip { grid-template-columns: minmax(0, 1fr); gap: 56px; }
-  .reach { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  /* Each card sticks a little lower than the one before, so the next one slides up over it and leaves its edge. */
+  .tool__strip { display: block; }
+  .tool__step { position: sticky; top: calc(var(--nav) + 12px + var(--n, 0) * 14px); margin-bottom: 16px; transform-origin: 50% 0; box-shadow: 0 -12px 32px -20px rgba(16, 40, 90, 0.32); }
+  .tool__step:last-child { margin-bottom: 0; }
+  html.js .tool__plot { height: clamp(180px, 30svh, 240px); }
+  .contact__grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* Too short a window to hold a card: they scroll as a plain list. */
+@media (max-width: 1023px) and (max-height: 600px) {
+  .tool__step { position: relative; top: auto; }
+}
+html.big-type .tool__step { position: relative; top: auto; }
+/* Projects stack the same way below 1024px. A card taller than the screen scrolls through first and sticks by its foot
+   (site.js sets a negative --stick), so every line of it is read before the next one slides over it. */
+.project { position: relative; }
+.project::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--surface); opacity: var(--veil, 0); pointer-events: none; }
+@media (max-width: 1023px) {
+  .projects__list { display: block; }
+  /* The gap below each card is how long it holds, whole, before the next one comes up over it. */
+  .project { position: sticky; top: var(--stick, calc(var(--nav) + 12px)); margin-bottom: 30svh; transform-origin: 50% 100%; box-shadow: 0 -12px 32px -20px rgba(17, 17, 17, 0.28); }
+  .project:last-child { margin-bottom: 0; }
+  /* A focused link in a covered card would sit under the next one, so while the keyboard is in the list they lie flat. */
+  .projects__list:has(a:focus-visible) .project { position: relative; top: auto; transform: none !important; --veil: 0 !important; }
+}
+html.big-type .project { position: relative; top: auto; }
+/* Larger text makes the meter taller, so the chart under it gets room in the same unit. */
+html.js.big-type .tool__plot { height: max(clamp(200px, 26svh, 270px), 17rem); }
+/* Until the right column is wide enough, each address sits under its label rather than beside it. */
+@media (max-width: 1279px) {
+  .reach a { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .reach small { grid-column: 1; }
 }
 
 @media (max-width: 900px) {
@@ -707,12 +756,15 @@ button, summary, .button { -webkit-user-select: none; user-select: none; -webkit
   .nav__links a { justify-content: center; min-width: 44px; }
   .what__more a:active, .rec__desc a:active, .foot a:active, .nav__menu a:active { opacity: 0.6; }
   .reach a { min-height: 44px; padding-block: 4px; }
+  .reach__copy { min-height: 44px; }
   [data-ui] .flow__gate { min-height: 60px; }
 }
 
 /* Phone: its own composition */
 @media (max-width: 767px) {
-  .reach a { grid-template-columns: 5.4em minmax(0, 1fr); column-gap: 8px; }
+  .reach a { grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
+  .reach small { grid-column: 1; }
+  .compose__send { justify-self: stretch; }
   :root { --display: min(25.4vw, 17svh); --radius: 22px; }
   .nav__links, .nav__more { display: none; }
   .nav { gap: 8px; }

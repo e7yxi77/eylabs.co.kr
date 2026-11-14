@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="assets/pretendard.css">
 <link rel="stylesheet" href="assets/scenes/stage.css">
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=995612cc47">
 </head>
 <body>
   <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -80,7 +80,7 @@
               <h3 class="why__pain">반복되는 작업</h3>
               <p>매일 같은 자료를 옮기고 정리하는 일</p>
             </div>
-            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 20C10 3 20 37 32 20S52 5 64 20 84 33 98 20 126 15 158 20L300 20"/></svg></div>
+            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 20Q16 2 32 20T64 20T96 20T128 20L300 20"/></svg></div>
             <div class="why__to">
               <p class="why__fix">자동화와 AI</p>
               <p>정해진 일은 자동으로 처리하고, 사람은 판단이 필요한 일에 집중하게 합니다.</p>
@@ -91,7 +91,7 @@
               <h3 class="why__pain">복잡한 업무 흐름</h3>
               <p>여러 도구와 단계를 오가야 끝나는 일</p>
             </div>
-            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 20C10 3 20 37 32 20S52 5 64 20 84 33 98 20 126 15 158 20L300 20"/></svg></div>
+            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 20L22 8L44 32L66 6L88 30L112 20L300 20"/></svg></div>
             <div class="why__to">
               <p class="why__fix">소프트웨어와 시스템 설계</p>
               <p>흩어진 단계를 정리해 한곳에서 처리할 수 있게 만듭니다.</p>
@@ -102,7 +102,7 @@
               <h3 class="why__pain">흩어진 데이터</h3>
               <p>같은 정보를 찾으려고 여러 곳을 확인하는 일</p>
             </div>
-            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 20C10 3 20 37 32 20S52 5 64 20 84 33 98 20 126 15 158 20L300 20"/></svg></div>
+            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path class="why__dots" d="M4 12h0M22 28h0M40 16h0M58 30h0M76 10h0M94 24h0M112 18h0"/><path d="M130 20L300 20"/></svg></div>
             <div class="why__to">
               <p class="why__fix">데이터 분석과 시각화</p>
               <p>필요한 정보를 모아 한 화면에서 보고 비교할 수 있게 합니다.</p>
@@ -113,7 +113,7 @@
               <h3 class="why__pain">반복되는 판단</h3>
               <p>같은 기준을 매번 사람이 다시 따져 보는 일</p>
             </div>
-            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 20C10 3 20 37 32 20S52 5 64 20 84 33 98 20 126 15 158 20L300 20"/></svg></div>
+            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 20H100Q116 20 122 8H168Q176 8 186 20H300M100 20Q116 20 122 32H168Q176 32 186 20"/></svg></div>
             <div class="why__to">
               <p class="why__fix">알고리즘과 규칙 기반 처리</p>
               <p>기준을 명확히 정리해 일관되게 처리합니다.</p>
@@ -124,7 +124,7 @@
               <h3 class="why__pain">원하는 기능이 없는 서비스</h3>
               <p>쓰던 서비스에 꼭 필요한 기능이 빠져 있는 일</p>
             </div>
-            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 20C10 3 20 37 32 20S52 5 64 20 84 33 98 20 126 15 158 20L300 20"/></svg></div>
+            <div class="why__line" aria-hidden="true"><svg viewBox="0 0 300 40" preserveAspectRatio="none"><path d="M0 20H112M168 20H300"/><path class="why__gap" d="M114 9H166V31H114Z"/></svg></div>
             <div class="why__to">
               <p class="why__fix">직접 만드는 디지털 제품</p>
               <p>필요한 기능을 기획하고, 쓰기 쉬운 화면까지 직접 구현합니다.</p>
@@ -206,32 +206,41 @@
         <h2 class="head" id="h-tool" data-lines>AI를 필요한 곳에 알맞게 활용합니다</h2>
         <p class="small tool__note">이해를 돕기 위한 예시 데이터입니다.</p>
       </div>
-      <div class="tool__hold"><ol class="tool__strip">
-        <li class="tool__step tool__step--ink">
-          <h3 class="tool__verb">검토</h3>
-          <div class="tool__plot"><canvas data-step="0" aria-hidden="true"></canvas></div>
+      <ol class="tool__strip">
+        <li class="tool__step" style="--n:0">
+          <div class="tool__head"><span class="tool__no">01</span><h3 class="tool__verb">검토</h3></div>
+          <div class="tool__plot">
+            <canvas aria-hidden="true"></canvas>
+            <p class="tool__meter" aria-hidden="true"><span>남은 후보</span><b data-meter>6개</b></p>
+          </div>
           <div class="tool__say">
             <p class="lead">새로운 모델과 도구를 살펴보고 적합성을 검토합니다.</p>
             <p class="tool__read">예시: 후보 6개 중 1개 선택</p>
           </div>
         </li>
-        <li class="tool__step tool__step--blue">
-          <h3 class="tool__verb">실험</h3>
-          <div class="tool__plot"><canvas data-step="1" aria-hidden="true"></canvas></div>
+        <li class="tool__step" style="--n:1">
+          <div class="tool__head"><span class="tool__no">02</span><h3 class="tool__verb">실험</h3></div>
+          <div class="tool__plot">
+            <canvas aria-hidden="true"></canvas>
+            <p class="tool__meter" aria-hidden="true"><span>오차</span><b data-meter>0.25</b></p>
+          </div>
           <div class="tool__say">
             <p class="lead">필요에 따라 직접 실험하고, 기존 모델을 목적에 맞게 다듬는 파인튜닝을 진행합니다.</p>
             <p class="tool__read">예시: 오차 0.25에서 0.09로 감소</p>
           </div>
         </li>
-        <li class="tool__step tool__step--pale">
-          <h3 class="tool__verb">판단</h3>
-          <div class="tool__plot"><canvas data-step="2" aria-hidden="true"></canvas></div>
+        <li class="tool__step" style="--n:2">
+          <div class="tool__head"><span class="tool__no">03</span><h3 class="tool__verb">판단</h3></div>
+          <div class="tool__plot">
+            <canvas aria-hidden="true"></canvas>
+            <p class="tool__meter" aria-hidden="true"><span>이상 신호</span><b data-meter>0건</b></p>
+          </div>
           <div class="tool__say">
             <p class="lead">데이터에서 패턴과 이상 신호를 살펴보고, 실제 의사결정에 활용합니다.</p>
             <p class="tool__read">예시: 이상 신호 3건 발견</p>
           </div>
         </li>
-      </ol></div>
+      </ol>
     </section>
 
     <section class="flow" id="rule" data-nav="dark" aria-labelledby="h-rule">
@@ -537,39 +546,42 @@
       <div class="contact__body">
         <h2 class="head" id="h-contact" data-lines>해결하고 싶은 문제가 있으신가요?</h2>
         <p class="lead contact__lead" data-reveal>작은 아이디어부터 복잡한 기술적 과제까지, EY&nbsp;LABS와 함께 현실로 만들어 보세요.</p>
-        <div class="contact__act" data-reveal style="--d:70ms">
-          <a class="button" href="mailto:partners@eylabs.co.kr">협업 문의</a>
-          <a class="button button--quiet" href="mailto:contact@eylabs.co.kr">일반 문의</a>
-        </div>
-        <div class="compose" hidden>
-          <p class="compose__ask">무엇을 함께 만들까요?</p>
-          <div class="compose__topics" role="group" aria-label="문의 주제">
-            <button type="button" aria-pressed="false" data-to="partners@eylabs.co.kr" data-subject="[협업 문의] AI·자동화">AI·자동화</button>
-            <button type="button" aria-pressed="false" data-to="partners@eylabs.co.kr" data-subject="[협업 문의] 웹·소프트웨어">웹·소프트웨어</button>
-            <button type="button" aria-pressed="false" data-to="partners@eylabs.co.kr" data-subject="[협업 문의] 알고리즘·데이터">알고리즘·데이터</button>
-            <button type="button" aria-pressed="false" data-to="contact@eylabs.co.kr" data-subject="[일반 문의]">일반 문의</button>
-          </div>
-          <div class="compose__mail" data-ui aria-hidden="true">
-            <p class="compose__bar"><i></i><i></i><i></i><span>새 메일</span></p>
-            <p class="compose__row"><span>받는 사람</span><b class="compose__to">partners@eylabs.co.kr</b></p>
-            <p class="compose__row"><span>제목</span><b class="compose__subject"><span></span></b></p>
-            <div class="compose__body">
-              <p>회사·이름:</p>
-              <p>연락처:</p>
-              <p>만들고 싶은 것:</p>
-              <p>희망 일정(선택):</p>
+        <div class="contact__grid" data-reveal style="--d:70ms">
+          <div class="contact__write">
+            <div class="contact__act">
+              <a class="button" href="mailto:partners@eylabs.co.kr">협업 문의</a>
+              <a class="button button--quiet" href="mailto:contact@eylabs.co.kr">일반 문의</a>
+            </div>
+            <div class="compose" hidden>
+              <p class="compose__ask">무엇을 함께 만들까요?</p>
+              <div class="compose__topics" role="group" aria-label="문의 주제">
+                <button type="button" aria-pressed="false" data-to="partners@eylabs.co.kr" data-subject="[협업 문의] AI·자동화">AI·자동화</button>
+                <button type="button" aria-pressed="false" data-to="partners@eylabs.co.kr" data-subject="[협업 문의] 웹·소프트웨어">웹·소프트웨어</button>
+                <button type="button" aria-pressed="false" data-to="partners@eylabs.co.kr" data-subject="[협업 문의] 알고리즘·데이터">알고리즘·데이터</button>
+                <button type="button" aria-pressed="false" data-to="contact@eylabs.co.kr" data-subject="[일반 문의]">일반 문의</button>
+              </div>
+              <div class="compose__mail" data-ui aria-hidden="true">
+                <p class="compose__row"><span>받는 사람</span><b class="compose__to">partners@eylabs.co.kr</b></p>
+                <p class="compose__row"><span>제목</span><b class="compose__subject"><span></span></b></p>
+                <div class="compose__body">
+                  <p>회사·이름:</p>
+                  <p>연락처:</p>
+                  <p>만들고 싶은 것:</p>
+                  <p>희망 일정(선택):</p>
+                </div>
+              </div>
+              <a class="button compose__send" href="mailto:partners@eylabs.co.kr">이 내용으로 메일 쓰기</a>
             </div>
           </div>
-          <a class="button compose__send" href="mailto:partners@eylabs.co.kr">이 내용으로 메일 쓰기</a>
-          <svg class="compose__cursor" viewBox="-2 -2 17 24" aria-hidden="true"><path d="M0 0V17L4.4 13L7.4 19.4L10.4 18.1L7.5 11.9H13Z"/></svg>
+          <ul class="reach" aria-label="연락처">
+            <li><a href="mailto:partners@eylabs.co.kr"><span>파트너</span><b>partners@eylabs.co.kr</b></a><button type="button" class="reach__copy" data-copy="partners@eylabs.co.kr" hidden>복사</button></li>
+            <li><a href="mailto:contact@eylabs.co.kr"><span>일반 문의</span><b>contact@eylabs.co.kr</b></a><button type="button" class="reach__copy" data-copy="contact@eylabs.co.kr" hidden>복사</button></li>
+            <li><a href="mailto:contact@eyk.kr"><span>대표 김은율</span><b>contact@eyk.kr</b></a><button type="button" class="reach__copy" data-copy="contact@eyk.kr" hidden>복사</button></li>
+            <li><a href="mailto:jh.youn.2028@gmail.com"><span>CTO 윤준혁</span><b>jh.youn.2028@gmail.com</b></a><button type="button" class="reach__copy" data-copy="jh.youn.2028@gmail.com" hidden>복사</button></li>
+            <li><a href="tel:050268209422"><span>대표번호</span><b>050-2682-09422</b><small>연결 후 0번을 누르면 통화하실 수 있습니다</small></a><button type="button" class="reach__copy" data-copy="050-2682-09422" hidden>복사</button></li>
+          </ul>
+          <p class="reach__said" role="status" aria-live="polite"></p>
         </div>
-        <ul class="reach">
-          <li data-reveal><a href="mailto:partners@eylabs.co.kr"><span>파트너</span><b>partners@eylabs.co.kr</b></a></li>
-          <li data-reveal style="--d:70ms"><a href="mailto:contact@eylabs.co.kr"><span>일반 문의</span><b>contact@eylabs.co.kr</b></a></li>
-          <li data-reveal style="--d:140ms"><a href="mailto:contact@eyk.kr"><span>대표 김은율</span><b>contact@eyk.kr</b></a></li>
-          <li data-reveal style="--d:210ms"><a href="mailto:jh.youn.2028@gmail.com"><span>CTO 윤준혁</span><b>jh.youn.2028@gmail.com</b></a></li>
-          <li data-reveal style="--d:280ms"><a href="tel:050268209422"><span>대표번호</span><b>050-2682-09422</b><small>연결 후 0번을 누르면 통화하실 수 있습니다</small></a></li>
-        </ul>
       </div>
     </section>
   </main>
@@ -596,6 +608,6 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js"></script>
   <script src="assets/scenes/stage.js"></script>
-  <script src="assets/site.js"></script>
+  <script src="assets/site.js?v=d90e9f02c2"></script>
 </body>
 </html>

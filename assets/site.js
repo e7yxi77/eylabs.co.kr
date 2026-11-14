@@ -240,57 +240,708 @@
     return mm;
   };
 
-  /* Why: one problem at a time. The thread that closed the opening curls up with each problem, and the scroll pulls it
-     straight into the way that problem gets solved. */
+  /* Why: one problem at a time, each with a picture of its own on the thread that closed the opening. The picture grows
+     out of the line, acts the problem out, turns into the way it gets solved while the answer is on screen, and folds
+     back into the line before the next problem comes up. Scroll decides every frame; time only keeps small things alive
+     (a belt running, a pulse travelling), so stopping the scroll never freezes the picture. */
   Scenes.why = (root, o = {}) => {
     const canvas = root.querySelector('.why__thread');
+    const stage = root.querySelector('.scene-stage');
     const count = root.querySelector('.why__count');
     const rows = [...root.querySelectorAll('.why__row')];
     const TITLE = 0.1;
     const EACH = (1 - TITLE) / rows.length;
-    const CURL = [1, 1.3, 0.8, 1.15, 0.95];
+    const BLUE = '#4d9bff';
+    const FIELD = '#111111';
     const s = { t: 0 };
     let view = null;
-    const paint = () => {
-      if (!view) return;
-      const { ctx, w, h } = view;
-      const i = clamp(Math.floor((s.t - TITLE) / EACH), 0, rows.length - 1);
-      const u = s.t < TITLE ? 0 : clamp((s.t - TITLE - i * EACH) / EACH, 0, 1);
-      const most = Math.min(h * 0.08, w * 0.09);
-      const size = s.t < TITLE ? 0 : most * smooth(span(u, 0, 0.16)) * (1 - smooth(span(u, 0.3, 0.72)));
-      const turns = ((2.6 * w) / (TAU * most)) * CURL[i];
-      const at = (x) => {
-        const a = x / w;
-        const k = size * smooth(span(a, 0.04, 0.2)) * (1 - smooth(span(a, 0.8, 0.96)));
-        const th = TAU * turns * a + i * 1.7;
-        return [x + k * Math.sin(th), h / 2 + k * Math.cos(th)];
-      };
-      ctx.clearRect(0, 0, w, h);
-      ctx.lineWidth = 2;
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#4d9bff';
-      ctx.beginPath();
-      const STEPS = Math.round(w / 1.5);
-      for (let n = -1; n <= STEPS + 1; n++) {
-        const [x, y] = at((n / STEPS) * w);
-        if (n > -1) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-      }
-      ctx.stroke();
-      const [dx, dy] = at(lerp(w * 0.04, w * 0.96, s.t < TITLE ? 0 : smooth(span(u, 0.1, 0.8))));
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(dx, dy, 5, 0, TAU);
-      ctx.fill();
-      count.textContent = s.t < TITLE ? '' : `${i + 1} / ${rows.length}`;
+    let g = null;
+    let now = 0;
+    // Every scatter is fixed once, so the same scroll position always draws the same frame.
+    const random = seeded(11);
+    const PILE = Array.from({ length: 12 }, () => [random(), random(), random()]);
+    const SPOT = Array.from({ length: 6 }, () => random());
+    const DUST = Array.from({ length: 42 }, () => [random(), random(), random(), random() * TAU]);
+    const KIND = [0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1];
+    const BY_HAND = [0, 0, 1, 1, 0];
+
+    const measure = () => {
+      view = fit(canvas);
+      // The text leaves a band above and below the middle; every picture stays inside it.
+      const from = rows[0].querySelector('.why__from');
+      const clear = clamp(view.h / 2 - (from.offsetTop + from.offsetHeight), 40, 150);
+      const edge = clamp(from.offsetLeft, 12, view.w / 4);
+      g = { cy: view.h / 2, hb: Math.max(30, clear - 16), L: edge, R: view.w - edge, W: view.w - 2 * edge };
     };
-    const resize = () => { view = fit(canvas); paint(); };
+    // vis: the picture grows out of the line and folds back into it. k: the problem turns into its answer.
+    // The last picture keeps its answer on screen with its text, so only the others fold back into the line.
+    let folds = true;
+    const fold = (u) => (folds ? smooth(span(u, 0.9, 1)) : 0);
+    const phases = (u) => ({ vis: smooth(span(u, 0, 0.12)) * (1 - fold(u)), k: smooth(span(u, 0.44, 0.62)) });
+    const tint = (k, a0, a1) => `rgba(${Math.round(lerp(255, 77, k))},${Math.round(lerp(255, 155, k))},255,${lerp(a0, a1, k)})`;
+
+    const base = (x0, x1, a = 1) => {
+      if (a <= 0.002 || x1 <= x0) return;
+      const c = view.ctx;
+      c.save();
+      c.globalAlpha = a;
+      c.strokeStyle = BLUE;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(x0, g.cy);
+      c.lineTo(x1, g.cy);
+      c.stroke();
+      c.restore();
+    };
+    const dot = (x, y, r, fill) => {
+      const c = view.ctx;
+      c.fillStyle = fill;
+      c.beginPath();
+      c.arc(x, y, r, 0, TAU);
+      c.fill();
+    };
+    const box = (x, y, w, h, r) => {
+      const c = view.ctx;
+      r = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    };
+    const spark = (x, y, r, fill) => {
+      const c = view.ctx;
+      c.fillStyle = fill;
+      c.beginPath();
+      for (let n = 0; n < 8; n++) {
+        const a = (n / 8) * TAU - Math.PI / 2;
+        const d = n % 2 ? r * 0.3 : r;
+        c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+      }
+      c.closePath();
+      c.fill();
+    };
+    // The arrow a visitor points with, tip at (x, y).
+    const pointer = (x, y, a) => {
+      const c = view.ctx;
+      c.save();
+      c.globalAlpha *= a;
+      c.translate(x, y);
+      c.scale(0.9, 0.9);
+      c.beginPath();
+      c.moveTo(0, 0); c.lineTo(0, 17); c.lineTo(4.4, 13); c.lineTo(7.4, 19.4); c.lineTo(10.4, 18.1); c.lineTo(7.5, 11.9); c.lineTo(13, 11.9);
+      c.closePath();
+      c.fillStyle = '#ffffff';
+      c.fill();
+      c.strokeStyle = FIELD;
+      c.lineWidth = 1.2;
+      c.stroke();
+      c.restore();
+    };
+
+    // 1. Repeated work: a hand carries one tile at a time over the line, and every trip leaves the same arc. Then the
+    //    line becomes a belt through one small engine, and the rest of the pile files itself into place, done.
+    const work = (u, T) => {
+      const c = view.ctx;
+      const { cy, hb, L, W } = g;
+      const { vis, k } = phases(u);
+      base(0, view.w);
+      if (vis < 0.002) return;
+      const tile = clamp(Math.min(hb * 0.26, W * 0.034), 9, 24);
+      const cell = tile * 1.42;
+      const gx = g.R - cell * 3.5;
+      const gy = cy - cell;
+      const G = (j) => [gx + (j % 4) * cell, gy + Math.floor(j / 4) * cell];
+      const P = (j) => [L + W * (0.02 + 0.16 * PILE[j][0]), cy + (PILE[j][1] * 2 - 1) * hb * 0.6];
+      const engine = [L + W * 0.52, cy];
+      const belt0 = L + W * 0.26;
+      const belt1 = gx - cell * 1.2;
+      const ride = cy - tile * 0.62;
+      const lift = hb * 0.92;
+      const arc = (a, b, f, up) => [lerp(a[0], b[0], f), lerp(a[1], b[1], f) - Math.sin(Math.PI * f) * up];
+      const trips = 3 * span(u, 0.12, 0.44);
+      const run = span(u, 0.5, 0.88);
+      c.save();
+      c.globalAlpha = vis;
+      if (k > 0.001) {
+        c.strokeStyle = `rgba(77,155,255,${0.6 * k})`;
+        c.lineWidth = 1.25;
+        c.beginPath();
+        for (let x = belt0 + ((T * 30) % 12); x < belt1; x += 12) { c.moveTo(x, cy + 5); c.lineTo(x - 3, cy + 9); }
+        c.stroke();
+      }
+      let hand = null;
+      c.lineWidth = 1.25;
+      for (let j = 0; j < 3; j++) {
+        const f = clamp(trips - j, 0, 1);
+        if (f <= 0) break;
+        const carry = smooth(span(f, 0, 0.62));
+        c.strokeStyle = `rgba(255,255,255,${0.3 * (1 - k)})`;
+        c.beginPath();
+        for (let n = 0; n <= 28; n++) {
+          const [x, y] = arc(P(j), G(j), (n / 28) * carry, lift);
+          if (n) c.lineTo(x, y); else c.moveTo(x, y);
+        }
+        c.stroke();
+        if (f < 1) hand = f < 0.62 ? arc(P(j), G(j), carry, lift) : arc(G(j), P(j + 1), smooth(span(f, 0.62, 1)), -hb * 0.3);
+      }
+      // After the third trip the hand waits by the pile, and fades as the belt takes over.
+      if (!hand && trips >= 3) hand = P(3);
+      for (let j = 0; j < 12; j++) {
+        let x;
+        let y;
+        let turn = (PILE[j][2] - 0.5) * 0.9;
+        let done = false;
+        if (j < 3) {
+          const carry = smooth(span(clamp(trips - j, 0, 1), 0, 0.62));
+          [x, y] = arc(P(j), G(j), carry, lift);
+          turn *= 1 - carry;
+        } else {
+          const q = clamp(run * 12 - (j - 3), 0, 3) / 3;
+          if (q < 0.2) {
+            const a = smooth(q / 0.2);
+            x = lerp(P(j)[0], belt0, a);
+            y = lerp(P(j)[1], ride, a);
+            turn *= 1 - a;
+          } else if (q < 0.8) {
+            x = lerp(belt0, belt1, (q - 0.2) / 0.6);
+            y = ride;
+            turn = 0;
+          } else {
+            const a = smooth((q - 0.8) / 0.2);
+            x = lerp(belt1, G(j)[0], a);
+            y = lerp(ride, G(j)[1], a);
+            turn = 0;
+          }
+          done = x >= engine[0];
+        }
+        c.save();
+        c.translate(x, y);
+        c.rotate(turn);
+        box(-tile / 2, -tile / 2, tile, tile, tile * 0.22);
+        if (done) {
+          c.fillStyle = BLUE;
+          c.fill();
+        } else {
+          c.fillStyle = FIELD;
+          c.fill();
+          c.strokeStyle = 'rgba(255,255,255,0.85)';
+          c.lineWidth = 1.5;
+          c.stroke();
+        }
+        c.restore();
+      }
+      if (k > 0.001) {
+        const r = tile * 0.95 * k;
+        dot(engine[0], engine[1], r, FIELD);
+        c.strokeStyle = BLUE;
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(engine[0], engine[1], r, 0, TAU);
+        c.stroke();
+        spark(engine[0], engine[1], r * 0.55, BLUE);
+        dot(lerp(belt0, belt1, (T * 0.42) % 1), cy, 4, `rgba(255,255,255,${k})`);
+      }
+      if (hand && k < 1) dot(hand[0], hand[1], 5, `rgba(255,255,255,${1 - k})`);
+      c.restore();
+    };
+
+    // 2. A tangled workflow: the route hops between scattered tools and doubles back on itself. Then the tools line up on
+    //    the line inside one frame, and a single pass runs through them in order.
+    const glyph = (n, x, y, s) => {
+      const c = view.ctx;
+      c.beginPath();
+      if (n === 0) {
+        for (let r = -1; r <= 1; r++) { c.moveTo(x - s, y + r * s * 0.6); c.lineTo(x + s * (r === 1 ? 0.3 : 1), y + r * s * 0.6); }
+      } else if (n === 1) {
+        c.arc(x, y, s * 0.85, 0, TAU);
+      } else if (n === 2) {
+        c.rect(x - s, y - s * 0.8, s * 2, s * 1.6);
+        c.moveTo(x, y - s * 0.8); c.lineTo(x, y + s * 0.8); c.moveTo(x - s, y); c.lineTo(x + s, y);
+      } else if (n === 3) {
+        c.rect(x - s, y - s * 0.7, s * 2, s * 1.4);
+        c.moveTo(x - s, y - s * 0.7); c.lineTo(x, y + s * 0.1); c.lineTo(x + s, y - s * 0.7);
+      } else if (n === 4) {
+        c.moveTo(x - s, y + s * 0.8); c.lineTo(x - s, y - s * 0.8); c.lineTo(x - s * 0.2, y - s * 0.8); c.lineTo(x, y - s * 0.5);
+        c.lineTo(x + s, y - s * 0.5); c.lineTo(x + s, y + s * 0.8); c.closePath();
+      } else {
+        c.moveTo(x - s * 0.9, y); c.lineTo(x - s * 0.25, y + s * 0.65); c.lineTo(x + s, y - s * 0.7);
+      }
+      c.stroke();
+    };
+    const SCATTER = [0.08, 0.62, 0.3, 0.86, 0.46, 0.2];
+    const ROUTE = [0, 1, 2, 3, 1, 4, 5, 3, 5];
+    const flow = (u, T) => {
+      const c = view.ctx;
+      const { cy, hb, L, W } = g;
+      const { vis, k } = phases(u);
+      base(0, view.w);
+      if (vis < 0.002) return;
+      const nd = clamp(Math.min(hb * 0.44, W * 0.05), 16, 38);
+      const at = (n) => {
+        const kn = smooth(span(u, 0.44 + 0.03 * n, 0.58 + 0.03 * n));
+        const sx = L + W * (0.04 + 0.92 * SCATTER[n]);
+        const sy = cy + (n % 2 ? 1 : -1) * (hb - nd * 0.6) * (0.5 + 0.5 * SPOT[n]);
+        return [lerp(sx, L + W * (0.18 + (0.64 * n) / 5), kn), lerp(sy, cy, kn)];
+      };
+      const pts = ROUTE.map(at);
+      // The frame is drawn round where the row ends up, not round tools that are still on their way.
+      const first = [L + W * 0.18, cy];
+      const last = [L + W * 0.82, cy];
+      const kf = smooth(span(u, 0.58, 0.76));
+      c.save();
+      c.globalAlpha = vis;
+      let head = null;
+      const reach = span(u, 0.1, 0.42) * (pts.length - 1);
+      if (k < 1 && reach > 0) {
+        c.strokeStyle = `rgba(255,255,255,${0.55 * (1 - k)})`;
+        c.lineWidth = 1.25;
+        c.beginPath();
+        c.moveTo(pts[0][0], pts[0][1]);
+        for (let n = 0; n < pts.length - 1 && n < reach; n++) {
+          const [ax, ay] = pts[n];
+          const [bx, by] = pts[n + 1];
+          const f = Math.min(1, reach - n);
+          const bend = n % 2 ? 0.35 : -0.35;
+          const qx = (ax + bx) / 2 - (by - ay) * bend;
+          const qy = clamp((ay + by) / 2 + (bx - ax) * bend * 0.25, cy - hb, cy + hb);
+          // The curve up to f, by de Casteljau, so the route grows instead of popping in a segment at a time.
+          const p1x = lerp(ax, qx, f);
+          const p1y = lerp(ay, qy, f);
+          const ex = lerp(p1x, lerp(qx, bx, f), f);
+          const ey = lerp(p1y, lerp(qy, by, f), f);
+          c.quadraticCurveTo(p1x, p1y, ex, ey);
+          head = [ex, ey];
+        }
+        c.stroke();
+      }
+      if (kf > 0.001) {
+        const fx = first[0] - nd * 1.1;
+        const fw = last[0] - first[0] + nd * 2.2;
+        const fh = nd * 2.1;
+        box(fx, cy - fh / 2, fw, fh, nd * 0.5);
+        c.setLineDash([(fw + fh) * 2 * kf, (fw + fh) * 2]);
+        c.strokeStyle = BLUE;
+        c.lineWidth = 1.5;
+        c.stroke();
+        c.setLineDash([]);
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(first[0], cy);
+        c.lineTo(lerp(first[0], last[0], kf), cy);
+        c.stroke();
+      }
+      const pass = kf > 0.5 ? lerp(first[0] - nd * 1.1, last[0] + nd * 1.1, (T * 0.34) % 1) : null;
+      for (let n = 0; n < 6; n++) {
+        const [x, y] = at(n);
+        box(x - nd / 2, y - nd / 2, nd, nd, nd * 0.26);
+        c.fillStyle = FIELD;
+        c.fill();
+        const lit = pass !== null && pass >= x ? clamp(1 - (pass - x) / (W * 0.3), 0, 1) : 0;
+        if (lit > 0) {
+          c.fillStyle = `rgba(77,155,255,${0.55 * lit})`;
+          c.fill();
+        }
+        c.strokeStyle = tint(k, 0.8, 1);
+        c.lineWidth = 1.5;
+        c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.85)';
+        c.lineWidth = 1.25;
+        glyph(n, x, y, nd * 0.22);
+      }
+      if (head && k < 1) dot(head[0], head[1], 5, `rgba(255,255,255,${1 - k})`);
+      if (pass !== null) dot(pass, cy, 4.5, `rgba(255,255,255,${smooth(span(kf, 0.5, 1))})`);
+      c.restore();
+    };
+
+    // 3. Scattered data: a lens hunts for the same facts in different corners. Then the points fly into columns on an
+    //    axis that the line dips down to become, and a trend runs across their tops.
+    const LENS = [[0.14, -0.35], [0.66, 0.4], [0.34, 0.45], [0.86, -0.3]];
+    const data = (u, T) => {
+      const c = view.ctx;
+      const { cy, hb, L, W } = g;
+      const { vis, k } = phases(u);
+      const narrow = W < 560;
+      const HEIGHTS = narrow ? [4, 6, 5, 8, 7, 12] : [3, 4, 4, 5, 5, 6, 7, 8];
+      const B = HEIGHTS.length;
+      const tallest = Math.max(...HEIGHTS);
+      const CW = Math.min(W * (narrow ? 0.7 : 0.4), 540);
+      const x0 = L + W * 0.5 - CW / 2;
+      const yb = cy + hb * 0.86;
+      const ds = (hb * 1.6) / (tallest + 1.6);
+      const col = (n) => x0 + ((n + 0.5) * CW) / B;
+      // The line dips to become the chart's axis, and rises again as the picture folds away.
+      const ay = lerp(cy, yb, k * (1 - fold(u)));
+      c.save();
+      c.strokeStyle = BLUE;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(0, cy);
+      c.lineTo(x0 - 34, cy);
+      c.bezierCurveTo(x0 - 14, cy, x0 - 20, ay, x0, ay);
+      c.lineTo(x0 + CW, ay);
+      c.bezierCurveTo(x0 + CW + 20, ay, x0 + CW + 14, cy, x0 + CW + 34, cy);
+      c.lineTo(view.w, cy);
+      c.stroke();
+      c.restore();
+      if (vis < 0.002) return;
+      const hunt = span(u, 0.08, 0.44) * (LENS.length - 1);
+      const sj = Math.min(LENS.length - 2, Math.floor(hunt));
+      const sf = smooth(hunt - sj);
+      const lr = Math.min(hb * 0.48, W * 0.085);
+      const lx = L + W * lerp(LENS[sj][0], LENS[sj + 1][0], sf);
+      const ly = cy + hb * lerp(LENS[sj][1], LENS[sj + 1][1], sf) - Math.sin(Math.PI * sf) * hb * 0.25;
+      c.save();
+      c.globalAlpha = vis;
+      const r0 = narrow ? 2.1 : 3.2;
+      let p = 0;
+      HEIGHTS.forEach((height, n) => {
+        const kp = smooth(span(u, 0.44 + (0.1 * n) / B, 0.58 + (0.1 * n) / B));
+        for (let r = 0; r < height; r++, p++) {
+          const d = DUST[p];
+          const sx = L + W * (0.03 + 0.94 * d[0]) + Math.sin(T * 0.5 + d[3]) * 3 * (1 - kp);
+          const sy = cy + (d[1] * 2 - 1) * hb * 0.86 + Math.cos(T * 0.4 + d[3]) * 3 * (1 - kp);
+          const near = k < 1 && Math.hypot(sx - lx, sy - ly) < lr ? 1 - k : 0;
+          const a = Math.min(1, lerp(0.3 + 0.5 * d[2], 0.9, kp) + near * 0.4);
+          dot(lerp(sx, col(n), kp), lerp(sy, yb - (r + 0.6) * ds, kp), r0 * (1 + near * 0.5), n === B - 1 && kp > 0.5 ? BLUE : `rgba(255,255,255,${a})`);
+        }
+      });
+      if (k < 1) {
+        c.strokeStyle = `rgba(255,255,255,${0.9 * (1 - k)})`;
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(lx, ly, lr * (1 - 0.4 * k), 0, TAU);
+        c.moveTo(lx + lr * 0.72, ly + lr * 0.72);
+        c.lineTo(lx + lr * 1.15, ly + lr * 1.15);
+        c.stroke();
+      }
+      const ft = span(u, 0.62, 0.8);
+      if (ft > 0) {
+        const tops = HEIGHTS.map((height, n) => [col(n), yb - (height + 0.6) * ds - ds * 0.9]);
+        const reach = ft * (B - 1);
+        let hx = tops[0][0];
+        let hy = tops[0][1];
+        c.strokeStyle = BLUE;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(hx, hy);
+        for (let n = 0; n < B - 1 && n < reach; n++) {
+          const f = Math.min(1, reach - n);
+          hx = lerp(tops[n][0], tops[n + 1][0], f);
+          hy = lerp(tops[n][1], tops[n + 1][1], f);
+          c.lineTo(hx, hy);
+        }
+        c.stroke();
+        if (ft >= 1) {
+          const m = ((T * 0.3) % 1) * (B - 1);
+          const n = Math.floor(m);
+          hx = lerp(tops[n][0], tops[n + 1][0], m - n);
+          hy = lerp(tops[n][1], tops[n + 1][1], m - n);
+        }
+        dot(hx, hy, 4.5, '#ffffff');
+      }
+      c.restore();
+    };
+
+    // 4. Repeated judgement: each item stalls at the fork and is sent one way or the other, never the same way twice.
+    //    Then the fork becomes a rule, the lanes straighten, the bins are sorted again, and every item takes its lane.
+    const decide = (u, T) => {
+      const c = view.ctx;
+      const { cy, hb, L, W } = g;
+      const { vis, k } = phases(u);
+      const xf = L + W * 0.38;
+      const xs = L + W * 0.52;
+      const xb = g.R;
+      const lanes = [cy - hb * 0.6, cy + hb * 0.6];
+      const tr = clamp(Math.min(hb * 0.075, W * 0.012), 3.2, 6);
+      base(0, xf);
+      base(xf, view.w, 1 - vis);
+      if (vis < 0.002) return;
+      const laneY = (lane, x) => {
+        const turn = smooth(span(x, xf, xs));
+        const shake = (1 - k) * hb * 0.09 * Math.sin(x * 0.045 + lane * 2.1) * Math.sin(x * 0.013 + 1.3);
+        return lerp(cy, lanes[lane], turn) + shake * turn;
+      };
+      const slotX = (n) => xb - tr * 1.6 - n * tr * 2.8;
+      c.save();
+      c.globalAlpha = vis;
+      [0, 1].forEach((lane) => {
+        c.strokeStyle = lane === 0 ? tint(k, 0.55, 1) : `rgba(255,255,255,${lerp(0.55, 0.8, k)})`;
+        c.lineWidth = lane === 0 ? lerp(1.25, 2, k) : 1.25;
+        c.beginPath();
+        for (let x = xf; x <= xb; x += 4) {
+          const y = laneY(lane, x);
+          if (x === xf) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.5)';
+        c.lineWidth = 1.25;
+        c.beginPath();
+        c.moveTo(xb + tr * 1.2, lanes[lane] - tr * 2.2);
+        c.lineTo(xb + tr * 1.2, lanes[lane] + tr * 2.2);
+        c.stroke();
+      });
+      const hand = 5 * span(u, 0.1, 0.44);
+      const run = span(u, 0.5, 0.88);
+      const handIdx = [0, 0];
+      const ruleIdx = [0, 0];
+      KIND.forEach((kind, j) => {
+        const ruleSlot = ruleIdx[kind]++;
+        let x;
+        let y;
+        let routed = false;
+        if (j < 5) {
+          const lane = BY_HAND[j];
+          const handSlot = handIdx[lane]++;
+          const f = clamp(hand - j, 0, 1);
+          if (f <= 0) return;
+          if (f < 0.45) {
+            x = lerp(L, xf - tr * 4, smooth(f / 0.45));
+            y = cy;
+          } else if (f < 0.7) {
+            x = xf - tr * 4 + Math.sin(((f - 0.45) / 0.25) * TAU * 1.5) * tr * 2.2;
+            y = cy;
+          } else {
+            x = lerp(xf - tr * 4, slotX(handSlot), smooth((f - 0.7) / 0.3));
+            y = laneY(lane, x);
+          }
+          if (f >= 1 && k > 0) {
+            // The rule sorts the bins again: each item moves to the lane its kind belongs in.
+            const xh = slotX(handSlot);
+            const xr = slotX(ruleSlot);
+            x = lerp(xh, xr, k);
+            y = lerp(laneY(lane, xh), laneY(kind, xr), k) - Math.sin(Math.PI * k) * (lane === kind ? 0 : tr * 2);
+            routed = k > 0.5;
+          }
+        } else {
+          const q = clamp(run * 11 - (j - 5), 0, 2) / 2;
+          if (q <= 0) return;
+          if (q < 0.5) {
+            x = lerp(L, xf, smooth(q / 0.5));
+            y = cy;
+          } else {
+            x = lerp(xf, slotX(ruleSlot), smooth((q - 0.5) / 0.5));
+            y = laneY(kind, x);
+            routed = x > xf + 1;
+          }
+        }
+        if (kind === 0) {
+          dot(x, y, tr, routed ? BLUE : 'rgba(255,255,255,0.95)');
+        } else {
+          dot(x, y, tr, FIELD);
+          c.strokeStyle = 'rgba(255,255,255,0.95)';
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.arc(x, y, tr - 0.75, 0, TAU);
+          c.stroke();
+        }
+      });
+      if (k < 1) {
+        c.save();
+        c.translate(xf, cy);
+        c.rotate(T * 1.6);
+        c.setLineDash([3, 4]);
+        c.strokeStyle = `rgba(255,255,255,${0.7 * (1 - k)})`;
+        c.lineWidth = 1.25;
+        c.beginPath();
+        c.arc(0, 0, tr * 3.4, 0, TAU);
+        c.stroke();
+        c.restore();
+      }
+      if (k > 0.001) {
+        const d = tr * 3 * k;
+        c.beginPath();
+        c.moveTo(xf, cy - d); c.lineTo(xf + d, cy); c.lineTo(xf, cy + d); c.lineTo(xf - d, cy);
+        c.closePath();
+        c.fillStyle = FIELD;
+        c.fill();
+        c.strokeStyle = BLUE;
+        c.lineWidth = 1.5;
+        c.stroke();
+      }
+      c.restore();
+    };
+
+    // 5. A service without the feature you need: the pointer tries the empty slot again and again. Then the line draws
+    //    the missing part into it, the pointer switches it on, and on a wide screen the same part shows on a phone too.
+    const part = (x, y, w, h, on) => {
+      const c = view.ctx;
+      const ph = Math.min(h * 0.34, 18);
+      const pw = ph * 1.8;
+      const px = x + w * 0.12;
+      const py = y + h / 2 - ph / 2;
+      box(px, py, pw, ph, ph / 2);
+      c.fillStyle = FIELD;
+      c.fill();
+      if (on > 0) {
+        c.fillStyle = `rgba(77,155,255,${on})`;
+        c.fill();
+      }
+      c.strokeStyle = BLUE;
+      c.lineWidth = 1.5;
+      c.stroke();
+      const knob = [px + ph / 2 + (pw - ph) * on, py + ph / 2];
+      dot(knob[0], knob[1], ph * 0.34, '#ffffff');
+      c.strokeStyle = 'rgba(255,255,255,0.6)';
+      c.lineWidth = 1.25;
+      c.beginPath();
+      c.moveTo(px + pw + w * 0.1, y + h / 2 - ph * 0.25);
+      c.lineTo(x + w * 0.88, y + h / 2 - ph * 0.25);
+      c.moveTo(px + pw + w * 0.1, y + h / 2 + ph * 0.3);
+      c.lineTo(x + w * 0.7, y + h / 2 + ph * 0.3);
+      c.stroke();
+      return knob;
+    };
+    const build = (u, T) => {
+      const c = view.ctx;
+      const { cy, hb, L, W } = g;
+      const { vis } = phases(u);
+      const narrow = W < 560;
+      const wh = Math.min(hb * 1.84, 210);
+      const ww = Math.min(W * (narrow ? 0.8 : 0.34), wh * 1.75);
+      const phone = narrow ? 0 : smooth(span(u, 0.66, 0.8));
+      const pw = wh * 0.52;
+      const gap = wh * 0.22;
+      const x0 = L + W * 0.5 - (phone * (pw + gap)) / 2 - ww / 2;
+      const y0 = cy - wh / 2;
+      base(0, view.w);
+      if (vis < 0.002) return;
+      const hu = wh / 100;
+      const side = x0 + ww * 0.24;
+      const cx0 = x0 + ww * 0.3;
+      const cw = ww * 0.64;
+      const A = [cx0, y0 + hu * 24, cw, hu * 22];
+      const Bk = [cx0, y0 + hu * 54, cw * 0.46, hu * 34];
+      const S = [cx0 + cw * 0.54, y0 + hu * 54, cw * 0.46, hu * 34];
+      const mid = (b) => [b[0] + b[2] / 2, b[1] + b[3] / 2];
+      const KEYS = [[x0 - ww * 0.1, cy + hu * 10], mid(A), mid(S), mid(Bk), mid(S), mid(S)];
+      const AT_SLOT = [false, false, true, false, true, true];
+      const tries = span(u, 0.1, 0.44) * (KEYS.length - 1);
+      const kj = Math.min(KEYS.length - 2, Math.floor(tries));
+      const kf = tries - kj;
+      let cursor = [lerp(KEYS[kj][0], KEYS[kj + 1][0], smooth(kf)), lerp(KEYS[kj][1], KEYS[kj + 1][1], smooth(kf))];
+      const knock = AT_SLOT[kj + 1] && u < 0.46 ? span(kf, 0.7, 1) : 0;
+      const jig = knock > 0 && knock < 1 ? Math.sin(knock * Math.PI * 4) * 3 * (1 - knock) : 0;
+      const built = smooth(span(u, 0.46, 0.58));
+      const filled = smooth(span(u, 0.54, 0.64));
+      const on = smooth(span(u, 0.64, 0.7));
+      c.save();
+      c.globalAlpha = vis;
+      box(x0, y0, ww, wh, 10);
+      c.fillStyle = FIELD;
+      c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.78)';
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,0.4)';
+      c.lineWidth = 1.25;
+      c.beginPath();
+      c.moveTo(x0, y0 + hu * 14); c.lineTo(x0 + ww, y0 + hu * 14);
+      c.moveTo(side, y0 + hu * 14); c.lineTo(side, y0 + wh);
+      c.moveTo(x0 + ww * 0.04, y0 + hu * 7); c.lineTo(x0 + ww * 0.12, y0 + hu * 7);
+      [28, 40, 52].forEach((pct) => { c.moveTo(x0 + ww * 0.05, y0 + hu * pct); c.lineTo(x0 + ww * (pct === 28 ? 0.17 : 0.14), y0 + hu * pct); });
+      c.moveTo(A[0] + cw * 0.06, A[1] + A[3] * 0.38); c.lineTo(A[0] + cw * 0.5, A[1] + A[3] * 0.38);
+      c.moveTo(A[0] + cw * 0.06, A[1] + A[3] * 0.66); c.lineTo(A[0] + cw * 0.34, A[1] + A[3] * 0.66);
+      c.moveTo(Bk[0] + Bk[2] * 0.14, Bk[1] + Bk[3] * 0.38); c.lineTo(Bk[0] + Bk[2] * 0.8, Bk[1] + Bk[3] * 0.38);
+      c.moveTo(Bk[0] + Bk[2] * 0.14, Bk[1] + Bk[3] * 0.62); c.lineTo(Bk[0] + Bk[2] * 0.6, Bk[1] + Bk[3] * 0.62);
+      c.stroke();
+      box(...A, 6);
+      c.stroke();
+      box(...Bk, 6);
+      c.stroke();
+      if (built < 1) {
+        c.setLineDash([4, 4]);
+        c.strokeStyle = `rgba(255,255,255,${(0.4 + 0.3 * Math.sin(T * 4)) * (1 - built)})`;
+        box(S[0] + jig, S[1], S[2], S[3], 6);
+        c.stroke();
+        c.setLineDash([]);
+      }
+      if (built > 0) {
+        const per = (S[2] + S[3]) * 2;
+        box(...S, 6);
+        c.setLineDash([per * built, per]);
+        c.strokeStyle = BLUE;
+        c.lineWidth = 1.75;
+        c.stroke();
+        c.setLineDash([]);
+      }
+      let knob = null;
+      if (filled > 0) {
+        c.save();
+        c.globalAlpha *= filled;
+        knob = part(S[0], S[1], S[2], S[3], on);
+        c.restore();
+      }
+      if (phone > 0.001) {
+        const px0 = x0 + ww + gap + (1 - phone) * 16;
+        c.save();
+        c.globalAlpha *= phone;
+        box(px0, y0, pw, wh, pw * 0.2);
+        c.fillStyle = FIELD;
+        c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.78)';
+        c.lineWidth = 1.5;
+        c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.4)';
+        c.lineWidth = 1.25;
+        c.beginPath();
+        c.moveTo(px0 + pw * 0.38, y0 + hu * 7); c.lineTo(px0 + pw * 0.62, y0 + hu * 7);
+        [62, 72, 82].forEach((pct, n) => { c.moveTo(px0 + pw * 0.14, y0 + hu * pct); c.lineTo(px0 + pw * (n === 1 ? 0.62 : 0.84), y0 + hu * pct); });
+        c.stroke();
+        box(px0 + pw * 0.1, y0 + hu * 22, pw * 0.8, hu * 28, 6);
+        c.strokeStyle = BLUE;
+        c.lineWidth = 1.5;
+        c.stroke();
+        part(px0 + pw * 0.1, y0 + hu * 22, pw * 0.8, hu * 28, 1);
+        c.restore();
+      }
+      // The pointer: tries, then reaches for the new switch and presses it.
+      if (u >= 0.44 && knob) cursor = [lerp(cursor[0], knob[0], smooth(span(u, 0.56, 0.64))), lerp(cursor[1], knob[1], smooth(span(u, 0.56, 0.64)))];
+      const tap = knock > 0.6 && knock < 1 ? knock : u > 0.62 && u < 0.7 ? span(u, 0.62, 0.7) : 0;
+      if (tap > 0 && tap < 1) {
+        c.strokeStyle = `rgba(255,255,255,${0.6 * (1 - tap)})`;
+        c.lineWidth = 1.25;
+        c.beginPath();
+        c.arc(cursor[0], cursor[1], 4 + tap * 12, 0, TAU);
+        c.stroke();
+      }
+      pointer(cursor[0], cursor[1], 1);
+      c.restore();
+    };
+
+    const PICTURES = [work, flow, data, decide, build];
+    const paint = (time) => {
+      if (!view || !g) return;
+      if (time) now = time;
+      const { ctx, w, h } = view;
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      const tell = (text) => { if (count.textContent !== text) count.textContent = text; };
+      if (s.t < TITLE) {
+        base(0, w);
+        dot(g.L, g.cy, 5, '#ffffff');
+        tell('');
+        return;
+      }
+      const i = clamp(Math.floor((s.t - TITLE) / EACH), 0, rows.length - 1);
+      const u = clamp((s.t - TITLE - i * EACH) / EACH, 0, 1);
+      folds = i < rows.length - 1;
+      PICTURES[i % PICTURES.length](u, now / 1000);
+      // The dot the title left on the line fades as the first picture grows.
+      if (i === 0 && u < 0.12) dot(g.L, g.cy, 5, `rgba(255,255,255,${1 - smooth(u / 0.12)})`);
+      tell(`${i + 1} / ${rows.length}`);
+    };
+    const resize = () => { measure(); paint(); };
     const mm = Stage.scene(root, {
       hold: o.hold ?? 12,
       phone: { hold: 8 },
       scrub: 0.6,
       build(tl, { q }) {
         s.t = 0;
-        tl.to(s, { t: 1, duration: 1, onUpdate: paint }, 0);
+        tl.to(s, { t: 1, duration: 1, onUpdate: () => paint() }, 0);
         tl.to(q('.why__title'), { opacity: 0, y: -28, pointerEvents: 'none', duration: 0.02, ease: 'power1.in' }, TITLE - 0.025);
         rows.forEach((row, i) => {
           const start = TITLE + i * EACH;
@@ -303,7 +954,10 @@
       },
       rest() { count.textContent = ''; },
     });
-    if (root.classList.contains('is-live')) ScrollTrigger.addEventListener('refresh', resize);
+    if (root.classList.contains('is-live')) {
+      ScrollTrigger.addEventListener('refresh', resize);
+      whileVisible(stage, paint);
+    }
     return mm;
   };
 
@@ -1415,48 +2069,60 @@
     return mm;
   };
 
-  /* Tool: one thread crosses three fields. Six candidates narrow to one, that one is tuned, and it goes to work
-     on live data. The scroll draws it from left to right; stacked, each field draws its own part. */
+  /* Tool: three small instruments, read in order. When they come into view each plays its example once, its meter
+     counting with the picture, and then rests with one quiet signal: six candidates narrow to one, the kept run's
+     error falls, the live line flags what leaves its band. Side by side they start one after another, each while the
+     one before is still drawing; on a phone the cards stack up as the page scrolls and each plays as it arrives. */
   const tool = () => {
     const root = document.querySelector('.tool');
-    const canvases = [...root.querySelectorAll('canvas')];
+    if (!root) return;
+    const strip = root.querySelector('.tool__strip');
+    const steps = [...root.querySelectorAll('.tool__step')];
+    const canvases = steps.map((el) => el.querySelector('canvas'));
+    const meters = steps.map((el) => el.querySelector('[data-meter]'));
     const random = seeded(7);
-    const N = 160;
+    const INK = '29,29,29';
+    const BLUE = '#006cff';
+    const DUR = 2100;
+    const views = [];
+    const start = steps.map(() => null);
+    const seen = steps.map(() => false);
+    const still = calm();
+    let now = performance.now();
     const wiggle = () => {
       const parts = Array.from({ length: 4 }, (_, i) => ({ f: 2 + i * 3 + random() * 3, ph: random() * TAU, a: 1 / (i + 1) }));
       return (x) => parts.reduce((sum, c) => sum + c.a * Math.sin(c.f * x * TAU + c.ph), 0) / 2;
     };
-    const SEAM_A = 0.34;
-    const SEAM_B = 0.74;
 
-    // Review: six lines come in apart. Five stop where they were dropped; the chosen one runs on to the seam.
-    const review = [0.1, 0.25, 0.42, 0.58, 0.74, 0.9].map((y0, k) => {
+    // Review: six candidates are read against three checks; the ones that fail stop at the check that failed them.
+    const CHECK = [0.34, 0.6, 0.83];
+    const CUT = [0, 2, -1, 1, 1, 0];
+    const cands = CUT.map((cut, n) => {
       const w = wiggle();
-      const chosen = k === 1;
-      const end = chosen ? 1 : [0.5, 0, 0.72, 0.42, 0.86, 0.62][k];
-      const goal = chosen ? SEAM_A : lerp(y0, 0.5, 0.45);
-      return { chosen, end, y: (x) => lerp(y0, goal, smooth(x / (chosen ? 1 : Math.max(end, 0.01)))) + 0.018 * w(x) * (chosen ? Math.sin(Math.PI * x) : 1) };
+      const y0 = 0.42 + 0.092 * n;
+      const end = cut < 0 ? 1 : CHECK[cut];
+      const y1 = cut < 0 ? 0.62 : lerp(y0, 0.62, 0.35);
+      return { cut, end, y: (x) => lerp(y0, y1, smooth(Math.min(1, x / end))) + 0.016 * w(x) * (cut < 0 ? 1 - 0.7 * smooth(x) : 1) };
     });
-    // Tuning: runs fall as error falls; the kept run falls furthest and settles.
-    const tuning = [[0.5, 0.05, false], [0.6, 0.06, false], [SEAM_B, 0.045, true]].map(([floor, amp, chosen]) => {
+    const kept = cands.find((c) => c.cut < 0);
+    // Tuning: three runs, the error of each falling to its own floor; the kept run falls to 0.09.
+    const norm = (x) => (Math.exp(-4 * x) - Math.exp(-4)) / (1 - Math.exp(-4));
+    const runs = [[0.165, false], [0.13, false], [0.09, true]].map(([floor, keep]) => {
       const w = wiggle();
-      return { chosen, end: chosen ? 1 : 0.9, y: (x) => lerp(SEAM_A, floor, 1 - Math.exp(-4.4 * x)) + amp * w(x) * Math.sin(Math.PI * Math.min(1, x * 1.15)) * Math.exp(-2.4 * x) + (chosen ? (SEAM_B - lerp(SEAM_A, floor, 1 - Math.exp(-4.4))) * x : 0) };
+      return { keep, v: (x) => floor + (0.25 - floor) * norm(x) + 0.012 * w(x) * Math.sin(Math.PI * x) };
     });
-    // Decision: the line holds a band around normal, and three moves leave the band.
+    const tuned = runs[2];
+    const vy = (v) => lerp(0.36, 0.9, (0.28 - v) / 0.22);
+    // Decision: a live line inside its usual band, and three moves that leave it.
     const w3 = wiggle();
-    const mid = (x) => lerp(SEAM_B, 0.56, smooth(Math.min(1, x / 0.14))) + 0.022 * Math.sin(TAU * 1.3 * x) * Math.min(1, x / 0.14);
-    const spikes = [[0.3, 0.3], [0.56, 0.36], [0.8, 0.27]];
-    const live = (x) => mid(x) + 0.016 * w3(x) * Math.min(1, x / 0.14) - spikes.reduce((sum, [at, up]) => sum + up * Math.exp(-((x - at) ** 2) / 0.00028), 0);
+    const SPIKES = [[0.3, 0.2], [0.56, 0.24], [0.8, 0.18]];
+    const MID = 0.68;
+    const BAND = 0.075;
+    const live = (x) => MID + 0.028 * w3(x) - SPIKES.reduce((sum, [at, up]) => sum + up * Math.exp(-((x - at) ** 2) / 0.00035), 0);
 
-    const TONES = [
-      { thread: '0,108,255', rest: '29,29,29', dot: '#006cff' },
-      { thread: '0,108,255', rest: '29,29,29', dot: '#006cff' },
-      { thread: '0,108,255', rest: '29,29,29', dot: '#006cff' },
-    ];
-    const prog = [0, 0, 0];
-    const views = [];
-
+    const N = 160;
     const stroke = (ctx, X, Y, fn, until) => {
+      if (until <= 0) return;
       ctx.beginPath();
       const last = Math.floor(until * N);
       for (let i = 0; i <= last; i++) {
@@ -1466,99 +2132,182 @@
       if (until * N > last) ctx.lineTo(X(until), Y(fn(until)));
       ctx.stroke();
     };
-    const dot = (ctx, x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+    const dot = (ctx, x, y, r, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+    const ring = (ctx, x, y, r, colour, width = 1.5) => { ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); };
+    const cross = (ctx, x, y, r) => {
+      ctx.strokeStyle = `rgba(${INK},0.5)`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - r, y - r); ctx.lineTo(x + r, y + r);
+      ctx.moveTo(x + r, y - r); ctx.lineTo(x - r, y + r);
+      ctx.stroke();
+    };
+    const say = (k, text) => { if (meters[k] && meters[k].textContent !== text) meters[k].textContent = text; };
 
     const draw = (k) => {
       const view = views[k];
       if (!view) return;
       const { ctx, w, h } = view;
-      const tone = TONES[k];
-      const p = prog[k];
-      const X = (x) => x * w;
+      const p = still ? 1 : start[k] === null ? 0 : clamp((now - start[k]) / DUR, 0, 1);
+      const T = still ? 0 : now / 1000;
+      const X = (x) => 4 + x * (w - 8);
       const Y = (y) => y * h;
       ctx.clearRect(0, 0, w, h);
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      if (k === 2) {
-        ctx.fillStyle = 'rgba(29,29,29,0.06)';
-        ctx.beginPath();
-        for (let i = 0; i <= N; i++) ctx.lineTo(X(i / N), Y(mid(i / N) - 0.075 * smooth(Math.min(1, (i / N) / 0.14))));
-        for (let i = N; i >= 0; i--) ctx.lineTo(X(i / N), Y(mid(i / N) + 0.075 * smooth(Math.min(1, (i / N) / 0.14))));
-        ctx.closePath();
-        ctx.fill();
-      }
-      const lines = k === 0 ? review : k === 1 ? tuning : [];
-      lines.forEach((line) => {
-        if (line.chosen) return;
-        const until = Math.min(p, line.end);
-        if (until <= 0) return;
-        ctx.strokeStyle = `rgba(${tone.rest},0.42)`;
-        ctx.lineWidth = 1.25;
-        stroke(ctx, X, Y, line.y, until);
-        if (p >= line.end) {
-          ctx.fillStyle = `rgba(${tone.rest},0.7)`;
-          dot(ctx, X(line.end), Y(line.y(line.end)), 3);
-        }
-      });
-      const thread = k === 2 ? live : lines.find((l) => l.chosen).y;
-      ctx.strokeStyle = `rgb(${tone.thread})`;
-      ctx.lineWidth = 2.5;
-      if (p > 0) stroke(ctx, X, Y, thread, p);
-      if (k === 2) {
-        spikes.forEach(([at]) => {
+      // A quiet scale: three rules across the field.
+      ctx.strokeStyle = `rgba(${INK},0.07)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      [0.36, 0.63, 0.9].forEach((y) => { const py = Math.round(Y(y)) + 0.5; ctx.moveTo(0, py); ctx.lineTo(w, py); });
+      ctx.stroke();
+
+      if (k === 0) {
+        ctx.setLineDash([3, 4]);
+        ctx.strokeStyle = `rgba(${INK},0.16)`;
+        ctx.lineWidth = 1;
+        CHECK.forEach((at) => {
           if (p < at) return;
+          ctx.beginPath();
+          ctx.moveTo(X(at), Y(0.36));
+          ctx.lineTo(X(at), Y(0.96));
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+        let left = 6;
+        cands.forEach((c) => {
+          if (c.cut < 0) return;
+          const gone = p >= c.end;
+          if (gone) left -= 1;
+          ctx.strokeStyle = `rgba(${INK},${gone ? 0.2 : 0.42})`;
+          ctx.lineWidth = 1.25;
+          stroke(ctx, X, Y, c.y, Math.min(p, c.end));
+          if (gone) cross(ctx, X(c.end), Y(c.y(c.end)), 3.5);
+          else if (p === 0) dot(ctx, X(0), Y(c.y(0)), 2.5, `rgba(${INK},0.42)`);
+        });
+        // The one that passes every check turns blue as it clears the last one.
+        const blue = smooth(span(p, CHECK[2], CHECK[2] + 0.08));
+        ctx.strokeStyle = `rgba(${INK},0.42)`;
+        ctx.lineWidth = 1.25;
+        stroke(ctx, X, Y, kept.y, p);
+        if (blue > 0) {
+          ctx.save();
+          ctx.globalAlpha = blue;
+          ctx.strokeStyle = BLUE;
+          ctx.lineWidth = 2.5;
+          stroke(ctx, X, Y, kept.y, p);
+          ctx.restore();
+        }
+        if (p === 0) dot(ctx, X(0), Y(kept.y(0)), 2.5, `rgba(${INK},0.42)`);
+        else if (p < 1) dot(ctx, X(p), Y(kept.y(p)), 4.5, blue > 0.5 ? BLUE : `rgb(${INK})`);
+        else {
+          const x = (T * 0.32) % 1;
+          dot(ctx, X(x), Y(kept.y(x)), 5, '#ffffff');
+          dot(ctx, X(x), Y(kept.y(x)), 3.5, BLUE);
+        }
+        say(0, `${left}개`);
+      } else if (k === 1) {
+        runs.forEach((run) => {
+          ctx.strokeStyle = run.keep ? BLUE : `rgba(${INK},0.36)`;
+          ctx.lineWidth = run.keep ? 2.5 : 1.25;
+          stroke(ctx, X, Y, (x) => vy(run.v(x)), p);
+          if (!run.keep && p >= 1) dot(ctx, X(1), Y(vy(run.v(1))), 2.5, `rgba(${INK},0.5)`);
+        });
+        const ex = X(p);
+        const ey = Y(vy(tuned.v(p)));
+        if (p === 0) dot(ctx, ex, ey, 3, BLUE);
+        else if (p < 1) dot(ctx, ex, ey, 4.5, BLUE);
+        else {
+          const f = (T * 0.7) % 1;
+          ring(ctx, ex, ey, 5 + f * 10, `rgba(0,108,255,${0.45 * (1 - f)})`);
+          dot(ctx, ex, ey, 5, BLUE);
+        }
+        say(1, tuned.v(p).toFixed(2));
+      } else {
+        ctx.fillStyle = 'rgba(0,108,255,0.07)';
+        ctx.fillRect(0, Y(MID - BAND), w, Y(2 * BAND));
+        ctx.strokeStyle = BLUE;
+        ctx.lineWidth = 2;
+        stroke(ctx, X, Y, live, p);
+        let found = 0;
+        SPIKES.forEach(([at]) => {
+          if (p < at) return;
+          found += 1;
           const px = X(at);
           const py = Y(live(at));
-          ctx.fillStyle = 'rgba(0,108,255,0.18)';
-          dot(ctx, px, py, 13);
-          ctx.fillStyle = tone.dot;
-          dot(ctx, px, py, 5.5);
+          const age = still || start[k] === null ? 1 : (now - start[k] - at * DUR) / 700;
+          if (age < 1) ring(ctx, px, py, 6 + age * 16, `rgba(0,108,255,${0.5 * (1 - age)})`);
+          dot(ctx, px, py, 12, 'rgba(0,108,255,0.14)');
+          dot(ctx, px, py, 5, BLUE);
         });
-      }
-      if (p > 0 && p < 1) {
-        ctx.fillStyle = tone.dot;
-        dot(ctx, X(p), Y(thread(p)), 5);
+        if (p === 0) dot(ctx, X(0), Y(live(0)), 3, BLUE);
+        else if (p < 1) dot(ctx, X(p), Y(live(p)), 4.5, BLUE);
+        else {
+          const f = (T * 0.7) % 1;
+          ring(ctx, X(1), Y(live(1)), 4 + f * 8, `rgba(0,108,255,${0.45 * (1 - f)})`);
+          dot(ctx, X(1), Y(live(1)), 4, BLUE);
+        }
+        say(2, `${found}건`);
       }
     };
-    const drawAll = () => canvases.forEach((_, k) => draw(k));
+    const frame = (time) => {
+      now = time || performance.now();
+      views.forEach((_, k) => draw(k));
+    };
     const size = () => {
       canvases.forEach((canvas, k) => { views[k] = fit(canvas); });
-      drawAll();
+      frame();
     };
-    const setStack = (ps) => { ps.forEach((v, k) => { prog[k] = v; }); drawAll(); };
+    size();
+    new ResizeObserver(size).observe(strip);
+    if (still) return;
 
-    if (!Stage.live || calm()) setStack([1, 1, 1]);
+    const wide = matchMedia('(min-width: 1024px)');
+    if (!('IntersectionObserver' in window)) start.fill(performance.now());
     else {
-      const mm = gsap.matchMedia();
-      mm.add('(min-width: 1024px)', () => {
-        const strip = root.querySelector('.tool__strip');
-        // Starts part-drawn, so the strip never rises into view empty. The empty timeline makes the trigger wait for the
-        // next tick to measure itself; measuring at once here sends the page to the top when the window crosses this width.
-        ScrollTrigger.create({
-          animation: gsap.timeline(),
-          trigger: strip,
-          start: 'top 85%',
-          end: 'bottom 45%',
-          scrub: 0.6,
-          onUpdate: (self) => {
-            const t = lerp(0.12, 1, self.progress);
-            setStack([span(t, 0, 1 / 3), span(t, 1 / 3, 2 / 3), span(t, 2 / 3, 1)]);
-          },
-          onRefresh: (self) => {
-            const t = lerp(0.12, 1, self.progress);
-            setStack([span(t, 0, 1 / 3), span(t, 1 / 3, 2 / 3), span(t, 2 / 3, 1)]);
-          },
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => {
+          const k = steps.indexOf(e.target);
+          seen[k] = e.isIntersecting;
+          if (e.isIntersecting && e.intersectionRatio >= 0.45) {
+            if (wide.matches) {
+              if (start.every((v) => v === null)) {
+                const t0 = performance.now();
+                start.forEach((_, n) => { start[n] = t0 + n * DUR * 0.55; });
+              }
+            } else if (start[k] === null) start[k] = performance.now();
+          }
         });
-      });
-      mm.add('(max-width: 1023.98px)', () => {
-        canvases.forEach((canvas, k) => {
-          const run = (self) => { prog[k] = lerp(0.1, 1, self.progress); draw(k); };
-          ScrollTrigger.create({ animation: gsap.timeline(), trigger: canvas, start: 'top 90%', end: 'bottom 25%', scrub: 0.6, onUpdate: run, onRefresh: run });
+        // Gone from the screen, the next visit plays again.
+        if (wide.matches) { if (!seen.some(Boolean)) start.fill(null); } else seen.forEach((on, k) => { if (!on) start[k] = null; });
+      }, { threshold: [0, 0.45] });
+      steps.forEach((el) => io.observe(el));
+    }
+    whileVisible(strip, frame);
+
+    // Phone: the card under the one arriving steps back, a little smaller and veiled, as the new one slides over it.
+    // Larger browser text lays the cards flat (no sticking), so nothing covers them and they stay as they are.
+    if (Stage.live && !document.documentElement.classList.contains('big-type')) {
+      const mm = gsap.matchMedia();
+      mm.add('(max-width: 1023.98px) and (min-height: 601px)', () => {
+        steps.forEach((step, i) => {
+          const next = steps[i + 1];
+          if (!next) return;
+          gsap.fromTo(step, { scale: 1, '--veil': 0 }, {
+            scale: 0.94,
+            '--veil': 0.55,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: next,
+              start: 'top 72%',
+              end: () => `top ${parseFloat(getComputedStyle(next).top) || 0}px`,
+              scrub: true,
+              invalidateOnRefresh: true,
+            },
+          });
         });
       });
     }
-    size();
-    new ResizeObserver(size).observe(root.querySelector('.tool__strip'));
   };
 
   /* Segmented controls share one behaviour: the thumb follows the pressed button. */
@@ -2349,6 +3098,40 @@
     });
   };
 
+  /* Projects below 1024px: the cards stack as the page scrolls, and the covered one steps back. A card taller than the
+     screen sticks by its foot (a negative top), so all of it has scrolled past before the next card covers it. */
+  const stackProjects = () => {
+    const list = document.querySelector('.projects__list');
+    if (!list) return;
+    const cards = [...list.querySelectorAll('.project')];
+    const nav = document.querySelector('.nav');
+    const narrow = matchMedia('(max-width: 1023.98px)');
+    const place = () => {
+      cards.forEach((card, i) => {
+        if (!narrow.matches) { card.style.removeProperty('--stick'); return; }
+        const top = nav.offsetHeight + 12 + i * 14;
+        card.style.setProperty('--stick', `${Math.round(Math.min(top, innerHeight - card.offsetHeight - 12))}px`);
+      });
+    };
+    place();
+    new ResizeObserver(place).observe(list);
+    addEventListener('resize', place, { passive: true });
+    narrow.addEventListener('change', place);
+    if (!Stage.live || calm() || document.documentElement.classList.contains('big-type')) return;
+    gsap.matchMedia().add('(max-width: 1023.98px)', () => {
+      cards.forEach((card, i) => {
+        const next = cards[i + 1];
+        if (!next) return;
+        gsap.fromTo(card, { scale: 1, '--veil': 0 }, {
+          scale: 0.94,
+          '--veil': 0.5,
+          ease: 'none',
+          scrollTrigger: { trigger: next, start: 'top 92%', end: 'top 25%', scrub: true, invalidateOnRefresh: true },
+        });
+      });
+    });
+  };
+
   /* What: each sheet draws what its line of work does. Candidates narrow to one output; software stands in layers;
      rules sort a stream into counts; one product reflows from desktop to phone. */
   const box = (ctx, x, y, w, h, r) => {
@@ -2660,8 +3443,9 @@
     }
   };
 
-  /* Compose: the visitor picks what to make together, a cursor presses the choice and drafts the subject and the
-     headings of the mail, and the button opens that draft in the visitor's own mail app. */
+  /* Compose: the visitor picks what to make together, the subject and the headings of the mail fill in at once, and
+     the button opens that draft in the visitor's own mail app. The typing answers the click; it is short enough to
+     never hold the button back. */
   const compose = () => {
     const root = document.querySelector('.compose');
     if (!root) return;
@@ -2671,31 +3455,18 @@
     const typed = root.querySelector('.compose__subject span');
     const lines = [...root.querySelectorAll('.compose__body p')];
     const send = root.querySelector('.compose__send');
-    const cursor = root.querySelector('.compose__cursor');
     const still = calm();
     let run = 0;
     root.hidden = false;
     // The two plain buttons stay for pages without script; here the composer takes their place.
     act.hidden = true;
-    act.classList.add('is-in');
 
     const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-    // The tip of the cursor goes to a point on an element, measured from the composer's own corner.
-    const point = (el, fx, fy) => {
-      const r = el.getBoundingClientRect();
-      const o = root.getBoundingClientRect();
-      return [r.left - o.left + r.width * fx, r.top - o.top + r.height * fy];
-    };
-    const moveTo = ([x, y], ms = 520) => {
-      cursor.style.transitionDuration = `${ms}ms, 200ms`;
-      cursor.style.transform = `translate(${x}px, ${y}px)`;
-    };
     const mailto = (button) => {
       const body = lines.map((p) => p.textContent).join('\r\n') + '\r\n';
       return `mailto:${button.dataset.to}?subject=${encodeURIComponent(button.dataset.subject)}&body=${encodeURIComponent(body)}`;
     };
-
-    const choose = async (button, byCursor) => {
+    const choose = async (button) => {
       const mine = ++run;
       topics.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
       to.textContent = button.dataset.to;
@@ -2708,47 +3479,66 @@
         return;
       }
       lines.forEach((p) => p.classList.remove('is-in'));
-      typed.textContent = '';
-      cursor.style.opacity = '1';
-      if (byCursor) {
-        moveTo(point(button, 0.55, 0.6));
-        await wait(560);
-        if (mine !== run) return;
-        button.classList.add('is-press');
-        await wait(160);
-        button.classList.remove('is-press');
-      }
-      moveTo(point(typed.parentElement, 0, 0.9), 420);
-      await wait(440);
+      // About 250ms for the whole subject, whatever its length.
+      const step = Math.max(8, Math.min(22, 250 / subject.length));
       for (let i = 1; i <= subject.length; i++) {
         if (mine !== run) return;
         typed.textContent = subject.slice(0, i);
-        moveTo(point(typed, 1, 0.9), 60);
-        await wait(subject[i - 1] === ' ' ? 90 : 46);
+        await wait(step);
       }
-      for (const p of lines) {
+      for (const [n, p] of lines.entries()) {
         if (mine !== run) return;
         p.classList.add('is-in');
-        moveTo(point(p, 0.6, 0.9), 160);
-        await wait(170);
+        await wait(70 - n * 12);
       }
-      if (mine !== run) return;
-      moveTo(point(send, 0.7, 0.62), 600);
     };
 
-    topics.forEach((b) => b.addEventListener('click', () => choose(b, false)));
-    const start = () => {
-      if (topics.some((b) => b.getAttribute('aria-pressed') === 'true')) return;
-      moveTo(point(root, 0.9, 0), 0);
-      choose(topics[0], true);
-    };
-    if (still || !('IntersectionObserver' in window)) { choose(topics[0], false); return; }
+    topics.forEach((b) => b.addEventListener('click', () => choose(b)));
+    if (still || !('IntersectionObserver' in window)) { choose(topics[0]); return; }
     const io = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       io.disconnect();
-      start();
+      if (!topics.some((b) => b.getAttribute('aria-pressed') === 'true')) choose(topics[0]);
     }, { threshold: 0.5 });
     io.observe(root);
+  };
+
+  /* Reach: a copy button beside each address, for visitors whose mail opens somewhere they do not use. */
+  const copyReach = () => {
+    const buttons = [...document.querySelectorAll('.reach__copy')];
+    const said = document.querySelector('.reach__said');
+    if (!buttons.length || !navigator.clipboard || !window.isSecureContext) return;
+    // One quiet live line, so a screen reader hears what the button did.
+    const announce = (text) => { if (!said) return; said.textContent = ''; setTimeout(() => { said.textContent = text; }, 60); };
+    buttons.forEach((b) => {
+      const value = b.dataset.copy;
+      b.hidden = false;
+      b.setAttribute('aria-label', `${value} 복사`);
+      let timer = 0;
+      b.addEventListener('click', () => {
+        navigator.clipboard.writeText(value).then(() => {
+          b.textContent = '복사됨';
+          b.setAttribute('aria-label', `${value} 복사됨`);
+          b.classList.add('is-done');
+          announce(`복사했습니다: ${value}`);
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            b.textContent = '복사';
+            b.setAttribute('aria-label', `${value} 복사`);
+            b.classList.remove('is-done');
+          }, 1600);
+        }).catch(() => {
+          // The browser refused: select the address so the visitor can copy it by hand.
+          const text = b.parentElement.querySelector('b');
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          announce('브라우저가 복사를 막았습니다. 주소를 선택해 두었으니 직접 복사해 주세요.');
+        });
+      });
+    });
   };
 
   /* Footer: the cursors gather into the company's name as the page reaches its end, scatter again on the way back up,
@@ -3034,8 +3824,10 @@
   flow();
   record();
   projects();
+  stackProjects();
   sheets();
   weave();
   compose();
+  copyReach();
   swarm();
 })();
